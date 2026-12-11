@@ -26,6 +26,38 @@ func TestConcatExprBadType(t *testing.T) {
 	assert.Contains(t, err.Error(), "123 is not")
 }
 
+func TestExprSubqueryPlaceholderNumbering(t *testing.T) {
+	subquery := Select("a").Where(Eq{"b": 2}).PlaceholderFormat(Dollar)
+
+	sql, args, err := Select("t1.a").
+		From("t1").
+		Where(Expr("t1.a IN (?)", subquery)).
+		Where(Eq{"a": 1}).
+		PlaceholderFormat(Dollar).
+		ToSql()
+	assert.NoError(t, err)
+
+	expectedSql := "SELECT t1.a FROM t1 WHERE t1.a IN (SELECT a WHERE b = $1) AND a = $2"
+	assert.Equal(t, expectedSql, sql)
+	assert.Equal(t, []interface{}{2, 1}, args)
+}
+
+func TestConcatExprSubqueryPlaceholderNumbering(t *testing.T) {
+	subquery := Select("a").Where(Eq{"b": 2}).PlaceholderFormat(Dollar)
+
+	sql, args, err := Select().
+		Column(ConcatExpr("COALESCE(", subquery, ", 0)")).
+		From("t1").
+		Where(Eq{"a": 1}).
+		PlaceholderFormat(Dollar).
+		ToSql()
+	assert.NoError(t, err)
+
+	expectedSql := "SELECT COALESCE(SELECT a WHERE b = $1, 0) FROM t1 WHERE a = $2"
+	assert.Equal(t, expectedSql, sql)
+	assert.Equal(t, []interface{}{2, 1}, args)
+}
+
 func TestEqToSql(t *testing.T) {
 	b := Eq{"id": 1}
 	sql, args, err := b.ToSql()

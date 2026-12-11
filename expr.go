@@ -60,8 +60,10 @@ func (e expr) ToSql() (sql string, args []interface{}, err error) {
 		}
 
 		if as, ok := ap[0].(Sqlizer); ok {
-			// sqlizer argument; expand it and append the result
-			isql, iargs, err = as.ToSql()
+			// sqlizer argument; expand it and append the result.
+			// Use nestedToSql so a nested builder defers placeholder
+			// formatting to the enclosing query (see #317/#326).
+			isql, iargs, err = nestedToSql(as)
 			buf.WriteString(sp[:i])
 			buf.WriteString(isql)
 			args = append(args, iargs...)
@@ -89,7 +91,9 @@ func (ce concatExpr) ToSql() (sql string, args []interface{}, err error) {
 		case string:
 			sql += p
 		case Sqlizer:
-			pSql, pArgs, err := p.ToSql()
+			// Use nestedToSql so a nested builder defers placeholder
+			// formatting to the enclosing query (see #317/#326).
+			pSql, pArgs, err := nestedToSql(p)
 			if err != nil {
 				return "", nil, err
 			}

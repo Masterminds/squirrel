@@ -100,6 +100,21 @@ func TestInsertBuilderSelect(t *testing.T) {
 	assert.Equal(t, expectedArgs, args)
 }
 
+func TestInsertValuesSubqueryPlaceholderNumbering(t *testing.T) {
+	subquery := Select("a").Where(Eq{"b": 2}).PlaceholderFormat(Dollar)
+
+	sql, args, err := Insert("t1").
+		Columns("a", "b").
+		Values(subquery, 1).
+		PlaceholderFormat(Dollar).
+		ToSql()
+	assert.NoError(t, err)
+
+	expectedSQL := "INSERT INTO t1 (a,b) VALUES (SELECT a WHERE b = $1,$2)"
+	assert.Equal(t, expectedSQL, sql)
+	assert.Equal(t, []interface{}{2, 1}, args)
+}
+
 func TestInsertBuilderReplace(t *testing.T) {
 	b := Replace("table").Values(1)
 

@@ -126,7 +126,9 @@ func (d *insertData) appendValuesToSQL(w io.Writer, args []interface{}) ([]inter
 		valueStrings := make([]string, len(row))
 		for v, val := range row {
 			if vs, ok := val.(Sqlizer); ok {
-				vsql, vargs, err := vs.ToSql()
+				// Use nestedToSql so a nested builder defers placeholder
+				// formatting to the enclosing query (see #317/#326).
+				vsql, vargs, err := nestedToSql(vs)
 				if err != nil {
 					return nil, err
 				}
