@@ -110,3 +110,25 @@ func TestInsertBuilderReplace(t *testing.T) {
 
 	assert.Equal(t, expectedSQL, sql)
 }
+
+func TestInsertBuilderSelectUsesOuterPlaceholderOrder(t *testing.T) {
+	psql := StatementBuilder.PlaceholderFormat(Dollar)
+	selected := psql.Select("quantity").
+		From("stock").
+		Where(Eq{"warehouse": "north"})
+
+	statement := psql.Insert("stock_archive").
+		Prefix("WITH stock AS (SELECT quantity, warehouse FROM inventory WHERE category = ?)", "books").
+		Columns("quantity").
+		Select(selected)
+	query, args, err := statement.ToSql()
+	assert.NoError(t, err)
+	assert.Equal(t, "WITH stock AS (SELECT quantity, warehouse FROM inventory WHERE category = $1) "+
+		"INSERT INTO stock_archive (quantity) SELECT quantity FROM stock WHERE warehouse = $2", query)
+	assert.Equal(t, []interface{}{"books", "north"}, args)
+
+	query, args, err = selected.ToSql()
+	assert.NoError(t, err)
+	assert.Equal(t, "SELECT quantity FROM stock WHERE warehouse = $1", query)
+	assert.Equal(t, []interface{}{"north"}, args)
+}
