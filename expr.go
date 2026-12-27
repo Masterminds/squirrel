@@ -226,7 +226,9 @@ type Like map[string]interface{}
 
 func (lk Like) toSql(opr string) (sql string, args []interface{}, err error) {
 	var exprs []string
-	for key, val := range lk {
+	sortedKeys := getSortedKeys(lk)
+	for _, key := range sortedKeys {
+		val := lk[key]
 		expr := ""
 
 		switch v := val.(type) {
