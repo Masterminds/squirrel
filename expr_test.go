@@ -2,6 +2,7 @@ package squirrel
 
 import (
 	"database/sql"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -383,6 +384,36 @@ func TestNotILikeToSql(t *testing.T) {
 
 	expectedArgs := []interface{}{"sq%"}
 	assert.Equal(t, expectedArgs, args)
+}
+
+func TestSqlLikeOrder(t *testing.T) {
+	values := Like{"c": "c%", "a": "a%", "b": "b%"}
+	tests := []struct {
+		name      string
+		predicate Sqlizer
+	}{
+		{"LIKE", values},
+		{"NOT LIKE", NotLike(values)},
+		{"ILIKE", ILike(values)},
+		{"NOT ILIKE", NotILike(values)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			wantSQL := fmt.Sprintf("a %s ? AND b %s ? AND c %s ?", tc.name, tc.name, tc.name)
+			wantSelect := fmt.Sprintf("SELECT * FROM items WHERE a %s $1 AND b %s $2 AND c %s $3", tc.name, tc.name, tc.name)
+			wantArgs := []interface{}{"a%", "b%", "c%"}
+			for i := 0; i < 20; i++ {
+				sql, args, err := tc.predicate.ToSql()
+				if !assert.NoError(t, err) || !assert.Equal(t, wantSQL, sql) || !assert.Equal(t, wantArgs, args) {
+					return
+				}
+				sql, args, err = Select("*").From("items").Where(tc.predicate).PlaceholderFormat(Dollar).ToSql()
+				if !assert.NoError(t, err) || !assert.Equal(t, wantSelect, sql) || !assert.Equal(t, wantArgs, args) {
+					return
+				}
+			}
+		})
+	}
 }
 
 func TestSqlEqOrder(t *testing.T) {
